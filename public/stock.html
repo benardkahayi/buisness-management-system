@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Stock Management - NextSmile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100">
+    <nav class="bg-gradient-to-r from-blue-800 to-purple-800 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex flex-wrap justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-chart-line text-2xl"></i>
+                    <span class="text-xl font-bold">NextSmileCompany</span>
+                </div>
+                <div class="flex flex-wrap space-x-2">
+                    <a href="dashboard.html" class="px-3 py-2 rounded hover:bg-blue-700">Dashboard</a>
+                    <a href="stock.html" class="px-3 py-2 rounded bg-blue-700">Stock</a>
+                    <a href="sales.html" class="px-3 py-2 rounded hover:bg-blue-700">Sales</a>
+                    <a href="expenses.html" class="px-3 py-2 rounded hover:bg-blue-700">Expenses</a>
+                    <a href="reports.html" class="px-3 py-2 rounded hover:bg-blue-700">Reports</a>
+                    <button onclick="logout()" class="px-3 py-2 rounded bg-red-600 hover:bg-red-700">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-xl shadow-md p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-2xl font-bold">Stock / Inventory Management</h1>
+                <button onclick="openAddModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                    <i class="fas fa-plus"></i> Add Product
+                </button>
+            </div>
+            
+            <div id="message" class="mb-4 hidden p-3 rounded"></div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left">ID</th>
+                            <th class="px-4 py-3 text-left">Product Name</th>
+                            <th class="px-4 py-3 text-right">Quantity</th>
+                            <th class="px-4 py-3 text-right">Buy Price</th>
+                            <th class="px-4 py-3 text-right">Sell Price</th>
+                            <th class="px-4 py-3 text-right">Profit/Unit</th>
+                            <th class="px-4 py-3 text-left">Category</th>
+                            <th class="px-4 py-3 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockList"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-xl font-bold mb-4" id="modalTitle">Add Product</h3>
+            <form id="productForm">
+                <input type="hidden" id="productId">
+                <div class="mb-3"><label class="block text-sm mb-1">Product Name *</label><input type="text" id="name" required class="w-full border rounded-lg p-2"></div>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div><label class="block text-sm mb-1">Quantity</label><input type="number" id="quantity" value="0" class="w-full border rounded-lg p-2"></div>
+                    <div><label class="block text-sm mb-1">Category</label><input type="text" id="category" class="w-full border rounded-lg p-2"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div><label class="block text-sm mb-1">Buy Price (TZS)</label><input type="number" id="buyPrice" required class="w-full border rounded-lg p-2"></div>
+                    <div><label class="block text-sm mb-1">Sell Price (TZS)</label><input type="number" id="sellPrice" required class="w-full border rounded-lg p-2"></div>
+                </div>
+                <div class="flex gap-2 mt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 border rounded-lg p-2">Cancel</button>
+                    <button type="submit" class="flex-1 bg-blue-600 text-white rounded-lg p-2">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+        
+        let editId = null;
+        
+        function showMessage(msg, isError) {
+            const div = document.getElementById('message');
+            div.textContent = msg;
+            div.className = `mb-4 p-3 rounded ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+            div.classList.remove('hidden');
+            setTimeout(() => div.classList.add('hidden'), 3000);
+        }
+        
+        async function loadStock() {
+            const res = await fetch('/api/stock', { headers: { 'Authorization': 'Bearer ' + token } });
+            const products = await res.json();
+            
+            const tbody = document.getElementById('stockList');
+            if (!products.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8">No products. Click "Add Product" to start.</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            products.forEach(p => {
+                const profit = (p.sell_price - p.buy_price).toLocaleString();
+                html += `<tr class="border-b">
+                    <td class="px-4 py-3">${p.id}</td>
+                    <td class="px-4 py-3 font-medium">${p.product_name}</td>
+                    <td class="px-4 py-3 text-right ${p.quantity < 10 ? 'text-red-600 font-bold' : ''}">${p.quantity}${p.quantity < 10 ? ' ⚠️' : ''}</td>
+                    <td class="px-4 py-3 text-right">TZS ${p.buy_price.toLocaleString()}</td>
+                    <td class="px-4 py-3 text-right">TZS ${p.sell_price.toLocaleString()}</td>
+                    <td class="px-4 py-3 text-right text-green-600">TZS ${profit}</td>
+                    <td class="px-4 py-3">${p.category || '-'}</td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="editProduct(${p.id})" class="text-blue-600 mx-1"><i class="fas fa-edit"></i></button>
+                        <button onclick="deleteProduct(${p.id})" class="text-red-600 mx-1"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+        
+        function openAddModal() {
+            editId = null;
+            document.getElementById('modalTitle').innerText = 'Add Product';
+            document.getElementById('productForm').reset();
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal').classList.add('flex');
+        }
+        
+        window.editProduct = async function(id) {
+            const res = await fetch('/api/stock', { headers: { 'Authorization': 'Bearer ' + token } });
+            const products = await res.json();
+            const p = products.find(x => x.id === id);
+            if (p) {
+                editId = id;
+                document.getElementById('modalTitle').innerText = 'Edit Product';
+                document.getElementById('productId').value = p.id;
+                document.getElementById('name').value = p.product_name;
+                document.getElementById('quantity').value = p.quantity;
+                document.getElementById('buyPrice').value = p.buy_price;
+                document.getElementById('sellPrice').value = p.sell_price;
+                document.getElementById('category').value = p.category || '';
+                document.getElementById('modal').classList.remove('hidden');
+                document.getElementById('modal').classList.add('flex');
+            }
+        };
+        
+        window.deleteProduct = async function(id) {
+            if (!confirm('Delete this product?')) return;
+            await fetch('/api/stock/' + id, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
+            showMessage('Product deleted!');
+            loadStock();
+        };
+        
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                product_name: document.getElementById('name').value,
+                quantity: parseInt(document.getElementById('quantity').value) || 0,
+                buy_price: parseFloat(document.getElementById('buyPrice').value) || 0,
+                sell_price: parseFloat(document.getElementById('sellPrice').value) || 0,
+                category: document.getElementById('category').value
+            };
+            
+            if (!data.product_name) { showMessage('Product name required!', true); return; }
+            
+            const url = editId ? '/api/stock/' + editId : '/api/stock';
+            const method = editId ? 'PUT' : 'POST';
+            
+            const res = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify(data)
+            });
+            
+            if (res.ok) {
+                showMessage(editId ? 'Product updated!' : 'Product added!');
+                closeModal();
+                loadStock();
+            } else { showMessage('Error saving product', true); }
+        });
+        
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('modal').classList.remove('flex');
+        }
+        
+        function logout() { localStorage.removeItem('token'); window.location.href = '/'; }
+        
+        loadStock();
+    </script>
+</body>
+</html>

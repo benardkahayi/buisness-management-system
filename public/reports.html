@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Reports - NextSmile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100">
+    <nav class="bg-gradient-to-r from-blue-800 to-purple-800 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex flex-wrap justify-between items-center">
+                <div class="flex items-center space-x-2"><i class="fas fa-chart-line text-2xl"></i><span class="text-xl font-bold">NextSmileCompany</span></div>
+                <div class="flex flex-wrap space-x-2">
+                    <a href="dashboard.html" class="px-3 py-2 rounded hover:bg-blue-700">Dashboard</a>
+                    <a href="stock.html" class="px-3 py-2 rounded hover:bg-blue-700">Stock</a>
+                    <a href="sales.html" class="px-3 py-2 rounded hover:bg-blue-700">Sales</a>
+                    <a href="expenses.html" class="px-3 py-2 rounded hover:bg-blue-700">Expenses</a>
+                    <a href="reports.html" class="px-3 py-2 rounded bg-blue-700">Reports</a>
+                    <button onclick="logout()" class="px-3 py-2 rounded bg-red-600 hover:bg-red-700">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-xl shadow-md p-6">
+            <h1 class="text-2xl font-bold mb-6">Reports & Analytics</h1>
+            
+            <div class="flex flex-wrap gap-2 mb-6">
+                <button onclick="loadSalesReport('daily')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Daily Sales</button>
+                <button onclick="loadSalesReport('weekly')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Weekly Sales</button>
+                <button onclick="loadSalesReport('monthly')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Monthly Sales</button>
+                <button onclick="loadExpenseReport('daily')" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Daily Expenses</button>
+                <button onclick="loadExpenseReport('monthly')" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Monthly Expenses</button>
+            </div>
+            
+            <div class="mb-8">
+                <h2 class="text-xl font-bold mb-4 border-b pb-2">Sales Report</h2>
+                <div class="grid grid-cols-3 gap-4 mb-4">
+                    <div class="bg-green-50 p-3 rounded"><p class="text-sm">Total Sales</p><p class="text-xl font-bold text-green-600" id="totalSales">TZS 0</p></div>
+                    <div class="bg-blue-50 p-3 rounded"><p class="text-sm">Total Profit</p><p class="text-xl font-bold text-blue-600" id="totalProfit">TZS 0</p></div>
+                    <div class="bg-purple-50 p-3 rounded"><p class="text-sm">Transactions</p><p class="text-xl font-bold text-purple-600" id="transactionCount">0</p></div>
+                </div>
+                <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-50"><tr><th class="p-2">Invoice</th><th class="p-2">Product</th><th class="p-2 text-right">Qty</th><th class="p-2 text-right">Amount</th><th class="p-2 text-right">Profit</th><th class="p-2">Date</th></tr></thead><tbody id="salesTable"></tbody></table></div>
+            </div>
+            
+            <div>
+                <h2 class="text-xl font-bold mb-4 border-b pb-2">Expense Report</h2>
+                <div class="bg-red-50 p-3 rounded mb-4"><p class="text-sm">Total Expenses</p><p class="text-2xl font-bold text-red-600" id="totalExpenses">TZS 0</p></div>
+                <div id="expenseByType" class="mb-4"></div>
+                <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-50"><tr><th class="p-2">Type</th><th class="p-2">Description</th><th class="p-2 text-right">Amount</th><th class="p-2">Date</th></tr></thead><tbody id="expenseTable"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+        
+        async function loadSalesReport(period) {
+            const res = await fetch(`/api/reports/sales?period=${period}`, { headers: { 'Authorization': 'Bearer ' + token } });
+            const data = await res.json();
+            document.getElementById('totalSales').innerHTML = 'TZS ' + data.summary.total_sales.toLocaleString();
+            document.getElementById('totalProfit').innerHTML = 'TZS ' + data.summary.total_profit.toLocaleString();
+            document.getElementById('transactionCount').innerHTML = data.summary.count;
+            document.getElementById('salesTable').innerHTML = data.sales.map(s => `<tr class="border-b"><td class="p-2">${s.invoice_number}</td><td class="p-2">${s.product_name}</td><td class="p-2 text-right">${s.quantity}</td><td class="p-2 text-right">TZS ${s.total_amount.toLocaleString()}</td><td class="p-2 text-right text-green-600">TZS ${s.profit.toLocaleString()}</td><td class="p-2">${new Date(s.sale_date).toLocaleDateString()}</td></tr>`).join('');
+        }
+        
+        async function loadExpenseReport(period) {
+            const res = await fetch(`/api/reports/expenses?period=${period}`, { headers: { 'Authorization': 'Bearer ' + token } });
+            const data = await res.json();
+            document.getElementById('totalExpenses').innerHTML = 'TZS ' + data.summary.total_expenses.toLocaleString();
+            document.getElementById('expenseByType').innerHTML = '<h3 class="font-semibold mb-2">By Type:</h3>' + Object.entries(data.summary.by_type).map(([k,v]) => `<div class="flex justify-between border-b py-1"><span>${k}</span><span class="font-bold text-red-600">TZS ${v.toLocaleString()}</span></div>`).join('');
+            document.getElementById('expenseTable').innerHTML = data.expenses.map(e => `<tr class="border-b"><td class="p-2">${e.expense_type}</td><td class="p-2">${e.description || '-'}</td><td class="p-2 text-right text-red-600">TZS ${e.amount.toLocaleString()}</td><td class="p-2">${new Date(e.expense_date).toLocaleDateString()}</td></tr>`).join('');
+        }
+        
+        function logout() { localStorage.removeItem('token'); window.location.href = '/'; }
+        
+        loadSalesReport('daily');
+        loadExpenseReport('monthly');
+    </script>
+</body>
+</html>

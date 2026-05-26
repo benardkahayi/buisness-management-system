@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Expenses - NextSmile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100">
+    <nav class="bg-gradient-to-r from-blue-800 to-purple-800 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex flex-wrap justify-between items-center">
+                <div class="flex items-center space-x-2"><i class="fas fa-chart-line text-2xl"></i><span class="text-xl font-bold">NextSmileCompany</span></div>
+                <div class="flex flex-wrap space-x-2">
+                    <a href="dashboard.html" class="px-3 py-2 rounded hover:bg-blue-700">Dashboard</a>
+                    <a href="stock.html" class="px-3 py-2 rounded hover:bg-blue-700">Stock</a>
+                    <a href="sales.html" class="px-3 py-2 rounded hover:bg-blue-700">Sales</a>
+                    <a href="expenses.html" class="px-3 py-2 rounded bg-blue-700">Expenses</a>
+                    <a href="reports.html" class="px-3 py-2 rounded hover:bg-blue-700">Reports</a>
+                    <button onclick="logout()" class="px-3 py-2 rounded bg-red-600 hover:bg-red-700">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-xl font-bold mb-4">Office Expenses</h2>
+                <form id="expenseForm">
+                    <div class="mb-3"><label class="block text-sm mb-1">Expense Type</label><select id="expenseType" required class="w-full border rounded-lg p-2"><option value="">Select</option><option value="Rent">Rent</option><option value="Utilities">Utilities</option><option value="Salaries">Salaries</option><option value="Transport">Transport</option><option value="Office Supplies">Office Supplies</option><option value="Marketing">Marketing</option><option value="Other">Other</option></select></div>
+                    <div class="mb-3"><label class="block text-sm mb-1">Description</label><input type="text" id="description" class="w-full border rounded-lg p-2"></div>
+                    <div class="mb-3"><label class="block text-sm mb-1">Amount (TZS)</label><input type="number" id="amount" required step="0.01" class="w-full border rounded-lg p-2"></div>
+                    <button type="submit" class="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"><i class="fas fa-plus-circle"></i> Add Expense</button>
+                </form>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-xl font-bold mb-4">Expense History</h2>
+                <div class="bg-gray-50 p-3 rounded mb-4"><p class="text-sm">Total Expenses</p><p class="text-2xl font-bold text-red-600" id="totalExpenses">TZS 0</p></div>
+                <div class="overflow-y-auto max-h-96"><table class="w-full text-sm"><thead class="bg-gray-50"><tr><th class="p-2">Type</th><th class="p-2">Description</th><th class="p-2 text-right">Amount</th><th class="p-2">Action</th></tr></thead><tbody id="expensesList"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/';
+        
+        document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/expenses', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ expense_type: document.getElementById('expenseType').value, description: document.getElementById('description').value, amount: parseFloat(document.getElementById('amount').value) })
+            });
+            if (res.ok) { alert('Expense added!'); document.getElementById('expenseForm').reset(); loadExpenses(); }
+        });
+        
+        async function loadExpenses() {
+            const res = await fetch('/api/expenses', { headers: { 'Authorization': 'Bearer ' + token } });
+            const expenses = await res.json();
+            const total = expenses.reduce((s, e) => s + e.amount, 0);
+            document.getElementById('totalExpenses').innerHTML = 'TZS ' + total.toLocaleString();
+            const tbody = document.getElementById('expensesList');
+            if (!expenses.length) { tbody.innerHTML = '<tr><td colspan="4" class="text-center p-4">No expenses yet</td</tr>'; return; }
+            tbody.innerHTML = expenses.slice(0, 30).map(e => `<tr class="border-b"><td class="p-2">${e.expense_type}</td><td class="p-2">${e.description || '-'}</td><td class="p-2 text-right text-red-600">TZS ${e.amount.toLocaleString()}</td><td class="p-2"><button onclick="deleteExpense(${e.id})" class="text-red-600"><i class="fas fa-trash"></i></button></td></tr>`).join('');
+        }
+        
+        window.deleteExpense = async function(id) {
+            if (!confirm('Delete this expense?')) return;
+            await fetch('/api/expenses/' + id, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } });
+            loadExpenses();
+        };
+        
+        function logout() { localStorage.removeItem('token'); window.location.href = '/'; }
+        
+        loadExpenses();
+    </script>
+</body>
+</html>
